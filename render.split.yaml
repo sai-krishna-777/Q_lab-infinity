@@ -1,0 +1,33 @@
+# Alternative Render Blueprint: static frontend and Python API as separate services.
+# Select this file as the Blueprint path when creating the Blueprint.
+services:
+  - type: web
+    name: q-lab-infinity-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.5"
+      # Enter the frontend's URL when prompted, e.g. https://q-lab-infinity-web.onrender.com
+      - key: ALLOWED_ORIGINS
+        sync: false
+  - type: web
+    name: q-lab-infinity-web
+    runtime: static
+    buildCommand: cd frontend && npm ci --include=dev && npm run build
+    staticPublishPath: ./frontend/dist
+    envVars:
+      - key: NODE_VERSION
+        value: "22.24.0"
+      - key: VITE_API_URL
+        fromService:
+          name: q-lab-infinity-api
+          type: web
+          envVarKey: RENDER_EXTERNAL_HOSTNAME
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
